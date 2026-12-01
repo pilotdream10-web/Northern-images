@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Northern Flight">
+<title>Northern Flight</title>
+<style>
+  :root {
+    --bg: #0b111e;
+    --panel: #131c2e;
+    --panel2: #1a263d;
+    --border: #2a3b5c;
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --green: #34d399;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden; height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 8px 14px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; z-index: 20; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.5px; color: var(--accent); }
+  select, button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button:active { transform: scale(0.97); }
+  button.primary { background: #0284c7; border-color: #38bdf8; }
+  button.gold { background: #b45309; border-color: #fbbf24; color: #fef3c7; }
+  .stats { display: flex; gap: 12px; align-items: center; font-size: 13px; font-weight: 700; }
+  .pill { background: var(--panel2); border: 1px solid var(--border); padding: 5px 10px; border-radius: 999px; }
+  .pill span.lt { color: var(--green); }
+  .pill span.gt { color: var(--gold); }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
+
+  #main { flex: 1; position: relative; overflow: hidden; display: flex; }
+  #viewport { flex: 1; position: relative; overflow: hidden; background: #1e293b; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #hud-bottom {
+    position: absolute; bottom: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 10;
+  }
+  .hud-card {
+    background: rgba(19, 28, 46, 0.92); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px;
+    pointer-events: auto; display: flex; gap: 10px; align-items: center;
+  }
+
+  .modal {
+    position: absolute; inset: 0; background: rgba(11, 17, 30, 0.96);
+    z-index: 30; display: none; flex-direction: column; padding: 18px; overflow-y: auto;
+  }
+  .modal.open { display: flex; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  }
+  .logo-box {
+    height: 54px; background: #ffffff; border-radius: 8px; padding: 6px 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-box img { max-height: 100%; max-width: 100%; object-fit: contain; }
+  .livery-studio { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 14px; }
+  @media (max-width: 760px) { .livery-studio { grid-template-columns: 1fr; } }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  input[type="color"], input[type="text"], input[type="file"] {
+    background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 6px 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>✈️ NORTHERN FLIGHT</h1>
+    <select id="airportSelect"></select>
+  </div>
+  <div class="stats">
+    <div class="pill">Airport: <span class="lt" id="ltDisplay">200 LT</span></div>
+    <div class="pill">Global: <span class="gt" id="gtDisplay">15 GT</span></div>
+    <div class="pill">Gates: <span id="gateDisplay">2 / 5</span></div>
+  </div>
+  <div class="tabs">
+    <button class="active" onclick="switchTab('ops', this)">Airport Ops</button>
+    <button onclick="switchTab('hubs', this)">Hubs & Contracts</button>
+    <button onclick="switchTab('livery', this)">Livery Studio</button>
+    <button id="musicBtn" onclick="toggleMusic()">🎵 Music: Off</button>
+  </div>
+</header>
+
+<div id="main">
+  <div id="viewport">
+    <canvas id="gameCanvas"></canvas>
+    <div id="hud-bottom">
+      <div class="hud-card">
+        <button class="primary" id="buyGateBtn" onclick="buyGate()">+ Unlock Gate (100 LT)</button>
+        <button onclick="cycleSpeed()" id="speedBtn">Speed: 1x</button>
+        <button onclick="resetView()">Center Map</button>
+      </div>
+      <div class="hud-card" style="font-size:12px; color:var(--muted);">
+        Tap floating icons above planes to Land, Assign Gate, Service &amp; Depart
+      </div>
+    </div>
+  </div>
+
+  <!-- HUBS & CONTRACTS -->
+  <div id="hubsModal" class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="margin:0;">North American Hubs &amp; Airline Contracts</h2>
+      <button onclick="switchTab('ops')">Back to Airport</button>
+    </div>
+    <h3 style="color:var(--accent); margin-bottom:4px;">Unlockable Airports (Global Tokens)</h3>
+    <div class="grid" id="hubsGrid"></div>
+    <h3 style="color:var(--gold); margin-top:22px; margin-bottom:4px;">Real-Life Airline Contracts for <span id="contractAirportName"></span></h3>
+    <div class="grid" id="contractsGrid"></div>
+  </div>
+
+  <!-- LIVERY STUDIO -->
+  <div id="liveryModal" class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="margin:0;">Northern Flight Airline Livery Designer</h2>
+      <button onclick="switchTab('ops')">Back to Airport</button>
+    </div>
+    <div class="livery-studio">
+      <div class="card">
+        <h3 style="margin:0;">Live Aircraft Preview</h3>
+        <canvas id="liveryCanvas" width="460" height="260" style="background:#1e293b; border-radius:10px; width:100%; height:auto;"></canvas>
+        <div class="row">
+          <span>Your Airline Name:</span>
+          <input type="text" id="playerAirlineName" value="Northern Flight" oninput="saveLivery()">
+        </div>
+        <button class="primary" onclick="applyCustomLivery()">Fly My Custom Livery in Game</button>
+      </div>
+      <div class="card">
+        <h3 style="margin:0;">Customize Paint, Shapes &amp; Uploads</h3>
+        <div class="row"><span>Fuselage Base Color</span><input type="color" id="livBase" value="#ffffff" oninput="drawLiveryPreview()"></div>
+        <div class="row"><span>Belly &amp; Stripe Color</span><input type="color" id="livStripe" value="#0284c7" oninput="drawLiveryPreview()"></div>
+        <div class="row"><span>Tail Fin &amp; Winglets</span><input type="color" id="livTail" value="#ef4444" oninput="drawLiveryPreview()"></div>
+        <div class="row">
+          <span>Stripe &amp; Tail Pattern</span>
+          <select id="livPattern" onchange="drawLiveryPreview()">
+            <option value="cheatline">Classic Cheatline Stripe</option>
+            <option value="swoosh">Modern Swept Swoosh</option>
+            <option value="wave">Northern Wave</option>
+            <option value="twotone">Executive Two-Tone</option>
+          </select>
+        </div>
+        <div class="row">
+          <span>Tail Emblem Shape</span>
+          <select id="livLogoShape" onchange="drawLiveryPreview()">
+            <option value="compass">North Star Compass</option>
+            <option value="maple">Northern Leaf</option>
+            <option value="eagle">Flight Wing</option>
+            <option value="stripes">Tri-Bar</option>
+          </select>
+        </div>
+        <div class="row">
+          <span>Upload Livery / Logo from Photos</span>
+          <input type="file" accept="image/*" onchange="uploadLiveryImage(event)">
+        </div>
+        <h4 style="margin:6px 0;">Unlockable Preset Liveries (Global Tokens)</h4>
+        <div id="presetLiveries" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const AIRLINES = {
+  aay: { id: 'aay', name: 'Allegiant', code: 'AAY', logo: 'IMG_2684.png', sprite: 'IMG_2679.jpeg', base: '#ffffff', stripe: '#f59e0b', tail: '#1d4ed8' },
+  aal: { id: 'aal', name: 'American Airlines', code: 'AAL', logo: 'IMG_2683.png', sprite: 'IMG_2680.jpeg', base: '#e2e8f0', stripe: '#dc2626', tail: '#1e3a8a' },
+  dal: { id: 'dal', name: 'Delta', code: 'DAL', logo: 'IMG_2691.png', sprite: 'IMG_2680.jpeg', base: '#ffffff', stripe: '#1e3a8a', tail: '#be123c' },
+  swa: { id: 'swa', name: 'Southwest', code: 'SWA', logo: 'IMG_2686.png', sprite: 'IMG_2679.jpeg', base: '#2563eb', stripe: '#facc15', tail: '#dc2626' },
+  fft: { id: 'fft', name: 'Frontier', code: 'FFT', logo: 'IMG_2687.png', sprite: 'IMG_2679.jpeg', base: '#ffffff', stripe: '#15803d', tail: '#166534' },
+  ual: { id: 'ual', name: 'United', code: 'UAL', logo: 'IMG_2688.jpeg', sprite: 'IMG_2680.jpeg', base: '#ffffff', stripe: '#0369a1', tail: '#1d4ed8' },
+  aca: { id: 'aca', name: 'Air Canada', code: 'ACA', logo: 'IMG_2690.jpeg', sprite: 'IMG_2681.jpeg', base: '#ffffff', stripe: '#0f172a', tail: '#dc2626' }
+};
+
+const AIRPORTS = {
+  kjqf: {
+    id: 'kjqf', code: 'KJQF', name: 'Concord-Padgett Regional', cost: 0, unlocked: true,
+    img: 'IMG_2677.jpeg', starterContract: 'aay', availableContracts: ['aay', 'aal', 'fft', 'swa'],
+    gateCost: 100,
